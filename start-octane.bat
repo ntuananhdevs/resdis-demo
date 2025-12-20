@@ -1,0 +1,6 @@
+@echo off
+echo Clearing config cache...
+php artisan config:clear
+echo.
+echo Starting Laravel Octane with FrankenPHP...
+php artisan octane:start --host=127.0.0.1 --port=8000 --workers=4
