@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\User;
 use App\Repositories\UserRepository;
 
 class UserService
@@ -14,75 +13,51 @@ class UserService
 
     public function show(int $id): ?array
     {
-        $cacheKey = "users:{$id}:invoices";
+        static $memoryCache = [];
 
-        $cached = $this->cache->remember($cacheKey, function () use ($id) {
+        if (isset($memoryCache[$id])) {
+            return $memoryCache[$id];
+        }
+
+        $cacheKey = "users:v3:{$id}";
+
+        $result = $this->cache->remember($cacheKey, function () use ($id) {
             $user = $this->repository->findByIdWithInvoices($id);
-
-            if (!$user) {
-                return null;
-            }
-
-            // Cache JSON string để tránh serialize/unserialize
-            return json_encode($this->formatUser($user), JSON_THROW_ON_ERROR);
+            return $user ? $this->formatUser($user) : null;
         }, 3600);
 
-        return $cached ? json_decode($cached, true, 512, JSON_THROW_ON_ERROR) : null;
+        // Memory cache cho request hiện tại
+        $memoryCache[$id] = $result;
+
+        return $result;
     }
 
     public function getAll(): array
     {
-        $cacheKey = "users:all:invoices";
+        // Static cache trong memory
+        static $allUsersCache = null;
+        static $lastCacheTime = null;
 
-        $cached = $this->cache->remember($cacheKey, function () {
-            $users = $this->repository->getAll();
+        $now = time();
 
-            // Format users với invoices
-            $formatted = array_map(function ($user) {
-                return [
-                    'id' => $user['id'],
-                    'name' => $user['name'],
-                    'email' => $user['email'],
-                    'created_at' => $user['created_at'],
-                    'updated_at' => $user['updated_at'],
-                    'invoices' => array_map(function ($invoice) {
-                        return [
-                            'id' => $invoice['id'],
-                            'invoice_number' => $invoice['invoice_number'],
-                            'amount' => $invoice['amount'],
-                            'status' => $invoice['status'],
-                            'invoice_date' => $invoice['invoice_date'],
-                        ];
-                    }, $user['invoices'] ?? []),
-                ];
-            }, $users);
+        // Cache trong memory 30 giây
+        if ($allUsersCache !== null && ($now - $lastCacheTime) < 30) {
+            return $allUsersCache;
+        }
 
-            return json_encode($formatted, JSON_THROW_ON_ERROR);
+        $cacheKey = 'users:v3:all';
+
+        $allUsersCache = $this->cache->remember($cacheKey, function () {
+            return $this->repository->getAll();
         }, 3600);
 
-        return json_decode($cached, true, 512, JSON_THROW_ON_ERROR);
+        $lastCacheTime = $now;
+
+        return $allUsersCache;
     }
 
-    public function invalidateCache(int $id): void
+    private function formatUser($user): array
     {
-        $this->cache->forget("users:{$id}:invoices");
-        $this->cache->forget("users:all:invoices");
-    }
-
-    private function formatUser(User $user): array
-    {
-        return [
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'created_at' => $user->created_at->toIso8601String(),
-            'invoices' => $user->invoices->map(fn($invoice) => [
-                'id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
-                'amount' => $invoice->amount,
-                'status' => $invoice->status,
-                'invoice_date' => $invoice->invoice_date->toDateString(),
-            ])->toArray(),
-        ];
+        return $user->toArray();
     }
 }
