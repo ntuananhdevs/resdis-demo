@@ -32,12 +32,32 @@ class UserService
 
     public function getAll(): array
     {
-        $cacheKey = "users:all";
+        $cacheKey = "users:all:invoices";
 
         $cached = $this->cache->remember($cacheKey, function () {
             $users = $this->repository->getAll();
 
-            return json_encode($users, JSON_THROW_ON_ERROR);
+            // Format users với invoices
+            $formatted = array_map(function ($user) {
+                return [
+                    'id' => $user['id'],
+                    'name' => $user['name'],
+                    'email' => $user['email'],
+                    'created_at' => $user['created_at'],
+                    'updated_at' => $user['updated_at'],
+                    'invoices' => array_map(function ($invoice) {
+                        return [
+                            'id' => $invoice['id'],
+                            'invoice_number' => $invoice['invoice_number'],
+                            'amount' => $invoice['amount'],
+                            'status' => $invoice['status'],
+                            'invoice_date' => $invoice['invoice_date'],
+                        ];
+                    }, $user['invoices'] ?? []),
+                ];
+            }, $users);
+
+            return json_encode($formatted, JSON_THROW_ON_ERROR);
         }, 3600);
 
         return json_decode($cached, true, 512, JSON_THROW_ON_ERROR);
@@ -46,7 +66,7 @@ class UserService
     public function invalidateCache(int $id): void
     {
         $this->cache->forget("users:{$id}:invoices");
-        $this->cache->forget("users:all");
+        $this->cache->forget("users:all:invoices");
     }
 
     private function formatUser(User $user): array

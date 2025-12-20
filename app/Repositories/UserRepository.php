@@ -30,6 +30,10 @@ class UserRepository
     {
         return User::query()
             ->select(['id', 'name', 'email', 'created_at', 'updated_at'])
+            ->with(['invoices' => function ($query) {
+                $query->select(['id', 'user_id', 'invoice_number', 'amount', 'status', 'invoice_date'])
+                    ->orderBy('invoice_date', 'desc');
+            }])
             ->orderBy('id')
             ->get()
             ->toArray();
