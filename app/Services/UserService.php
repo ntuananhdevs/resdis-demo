@@ -30,9 +30,23 @@ class UserService
         return $cached ? json_decode($cached, true, 512, JSON_THROW_ON_ERROR) : null;
     }
 
+    public function getAll(): array
+    {
+        $cacheKey = "users:all";
+
+        $cached = $this->cache->remember($cacheKey, function () {
+            $users = $this->repository->getAll();
+
+            return json_encode($users, JSON_THROW_ON_ERROR);
+        }, 3600);
+
+        return json_decode($cached, true, 512, JSON_THROW_ON_ERROR);
+    }
+
     public function invalidateCache(int $id): void
     {
         $this->cache->forget("users:{$id}:invoices");
+        $this->cache->forget("users:all");
     }
 
     private function formatUser(User $user): array

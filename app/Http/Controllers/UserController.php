@@ -11,6 +11,16 @@ class UserController extends BaseController
     public function __construct(
         private readonly UserService $userService
     ) {}
+    
+    public function index(): JsonResponse
+    {
+        $users = $this->userService->getAll();
+
+        return $this->successResponse(
+            data: $users,
+            message: 'Users retrieved successfully'
+        );
+    }
 
     public function show(int $id): JsonResponse
     {
@@ -28,4 +38,5 @@ class UserController extends BaseController
             message: 'User retrieved successfully'
         );
     }
+
 }

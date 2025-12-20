@@ -25,4 +25,13 @@ class UserRepository
             }])
             ->find($id);
     }
+
+    public function getAll(): array
+    {
+        return User::query()
+            ->select(['id', 'name', 'email', 'created_at', 'updated_at'])
+            ->orderBy('id')
+            ->get()
+            ->toArray();
+    }
 }
